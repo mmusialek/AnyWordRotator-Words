@@ -8,6 +8,15 @@
         },
         {
             "fileUrl": "src/en_pl/common_0002.csv"
+        },
+        {
+            "fileUrl": "src/en_de/en_de_0001.csv",
+            "id": "en_de_0001",
+            "label": "English - German basics",
+            "category": "everyday",
+            "languagePair": "en-de",
+            "dictionaryId": "en_de",
+            "dictionaryLabel": "English - German"
         }
     ]
 }
