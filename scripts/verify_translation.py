@@ -9,7 +9,8 @@ import argparse
 import sys
 from pathlib import Path
 from tqdm import tqdm
-import ollama
+
+from ollama_client import available_model_names, client
 
 # Add current directory to path so we can import modules if needed
 sys.path.append(str(Path(__file__).parent))
@@ -41,7 +42,7 @@ def llm_verify_translation(source: str, translation: str, src_lang: str, tgt_lan
     prompt = f"Translate the following word from {src_lang} to {tgt_lang}. Please provide ONLY the translated word(s). If there are multiple common meanings, separate them with a comma (','). Do not include any explanations, surrounding quotes, or additional text. \n\nWord: {source}"
     
     try:
-        response = ollama.chat(
+        response = client.chat(
             model=model_name,
             messages=[{'role': 'user', 'content': prompt}],
             options={'temperature': 0.1}
@@ -87,7 +88,7 @@ def run_verification(file_path: str | Path, llm: bool = False, source_lang: str 
         print(f"LLM Verification Enabled. Model: '{model}' | Source: '{source_lang}' | Target: '{target_lang}'")
         try:
             # Check model availability
-            ollama.list()
+            available_model_names()
         except Exception as e:
             raise RuntimeError(f"Error connecting to Ollama: {e}\nIs Ollama running?")
             

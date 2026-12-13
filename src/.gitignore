@@ -1,3 +1,3 @@
-temp.txt
-temp_en.txt
-temp_pl.txt
+# Per-dictionary intake files dropped in by a human (src/<pair>/). The
+# generated sibling input_dedup.txt is ignored via the repo-root .gitignore.
+input.txt

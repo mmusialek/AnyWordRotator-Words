@@ -4,6 +4,7 @@ from pathlib import Path
 from pydantic import BaseModel
 
 # Import the refactored functions directly
+from remove_duplicates import DEDUP_FILENAME, deduplicate_file
 from translate import run_translation
 from verify_translation import run_verification
 
@@ -11,7 +12,11 @@ from verify_translation import run_verification
 # CONFIGURATION PARAMETERS
 # ==========================================
 # Set these parameters to control the pipeline
-INPUT_FILE = "src/en_pl/temp_en.txt"  # Path to the input words file
+# Naming convention: every dictionary directory under src/ (en_pl, pl_en, ...)
+# holds the human-provided intake file input.txt; step 1 always regenerates
+# the gitignored sibling input_dedup.txt from it. Point INPUT_FILE at another
+# pair's directory + input.txt to process that dictionary instead.
+INPUT_FILE = "src/en_pl/input.txt"        # Path to the input words file
 SOURCE_LANG = "English"                 # Source language
 TARGET_LANG = "Polish"                  # Target language
 
@@ -19,6 +24,8 @@ TARGET_LANG = "Polish"                  # Target language
 OUTPUT_FILE = ""                        # Leave empty to auto-generate based on target language
 MODEL = "translategemma:12b-it-q4_K_M"  # Ollama model to use for translation and verification
 LLM_VERIFY = True                       # Set to True to enable semantic LLM verification
+DEEP_CHECK = True                       # Skip words already present anywhere in DICTIONARY_DIR
+DICTIONARY_DIR = "src"                  # Root of all dictionary language folders (en_pl, pl_en, ...)
 # ==========================================
 
 def make_production_ready(file_path: Path) -> Path:
@@ -110,11 +117,25 @@ def main():
         out_path = input_path.with_name(f"{input_path.stem}_{TARGET_LANG.lower()}{input_path.suffix}")
 
     print("\n" + "="*40)
-    print(" STEP 1: Translating")
+    print(" STEP 1: Preparing Input (removing duplicates)")
+    print("="*40)
+    # Always regenerate input_dedup.txt fresh from input.txt: delete any
+    # stale copy first so outdated data can never be consumed downstream.
+    dedup_path = input_path.with_name(DEDUP_FILENAME)
+    dedup_path.unlink(missing_ok=True)
+    try:
+        scan_root = proj_root / DICTIONARY_DIR if DEEP_CHECK else None
+        prepared_path = deduplicate_file(input_path, dedup_path, scan_root=scan_root)
+    except Exception as e:
+        print(f"\nError while preparing input: {e}")
+        sys.exit(1)
+
+    print("\n" + "="*40)
+    print(" STEP 2: Translating")
     print("="*40)
     try:
         generated_output_path = run_translation(
-            input_file=input_path,
+            input_file=prepared_path,
             source_lang=SOURCE_LANG,
             target_lang=TARGET_LANG,
             model=MODEL,
@@ -125,7 +146,7 @@ def main():
         sys.exit(1)
 
     print("\n" + "="*40)
-    print(" STEP 2: Verifying Translation")
+    print(" STEP 3: Verifying Translation")
     print("="*40)
     try:
         run_verification(
@@ -140,7 +161,7 @@ def main():
         sys.exit(1)
 
     print("\n" + "="*40)
-    print(" STEP 3: Making Production Ready")
+    print(" STEP 4: Making Production Ready")
     print("="*40)
     prod_path = make_production_ready(generated_output_path)
     update_index_json(prod_path)

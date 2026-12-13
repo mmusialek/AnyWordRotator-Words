@@ -9,13 +9,14 @@ import argparse
 import sys
 from pathlib import Path
 from tqdm import tqdm
-import ollama
+
+from ollama_client import available_model_names, client, resolve_ollama_host
 
 def translate_word(word: str, source_lang: str, target_lang: str, model_name: str) -> str:
     prompt = f"Translate the following word from {source_lang} to {target_lang}. Please provide ONLY the translated word(s). If there are multiple common meanings, separate them with a comma (','). Do not include any explanations, surrounding quotes, or additional text. \n\nWord: {word}"
     
     try:
-        response = ollama.chat(
+        response = client.chat(
             model=model_name,
             messages=[{
                 'role': 'user', 
@@ -43,18 +44,18 @@ def run_translation(input_file: str | Path, source_lang: str, target_lang: str, 
         output_path = input_path.with_name(f"{input_path.stem}_{target_lang.lower()}{input_path.suffix}")
 
     print(f"Loading '{model}'...")
-    
+    print(f"Connecting to Ollama at {resolve_ollama_host()}...")
+
     # Check if we can reach Ollama server (will throw on failure)
     try:
-        models = ollama.list()
-        model_names = [m.get('name') or m.get('model') for m in models.get('models', [])]
-        
+        model_names = available_model_names()
+
         # Simple check, we don't strictly enforce it just in case someone passes a tag format difference.
         if not any(model in name for name in model_names):
             print(f"Warning: Model '{model}' might not be pulled locally. Trying to use it anyway...", file=sys.stderr)
             print(f"Tip: If it fails, run `ollama run {model}` first.", file=sys.stderr)
     except Exception as e:
-        raise RuntimeError(f"Error connecting to Ollama: {e}\nIs Ollama running?")
+        raise RuntimeError(f"Error connecting to Ollama at {resolve_ollama_host()}: {e}\nIs Ollama running?")
 
     # Read words & remove duplicates while keeping the original order
     words = []
